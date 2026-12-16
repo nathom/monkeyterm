@@ -24,6 +24,27 @@ impl TestMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Difficulty {
+    Normal,
+    Expert,
+    Master,
+}
+
+impl Difficulty {
+    pub fn label(&self) -> &str {
+        match self {
+            Difficulty::Normal => "normal",
+            Difficulty::Expert => "expert",
+            Difficulty::Master => "master",
+        }
+    }
+
+    pub fn all() -> &'static [Difficulty] {
+        &[Difficulty::Normal, Difficulty::Expert, Difficulty::Master]
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TimeDuration {
     Fifteen,
     Thirty,
@@ -105,6 +126,7 @@ pub struct TestConfig {
     pub language: String,
     pub punctuation: bool,
     pub numbers: bool,
+    pub difficulty: Difficulty,
 }
 
 impl Default for TestConfig {
@@ -116,6 +138,7 @@ impl Default for TestConfig {
             language: "english".to_string(),
             punctuation: false,
             numbers: false,
+            difficulty: Difficulty::Normal,
         }
     }
 }
