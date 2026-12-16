@@ -42,9 +42,10 @@ fn draw_menu(f: &mut Frame, app: &App, area: Rect) {
             Constraint::Length(3),  // 5: theme
             Constraint::Length(3),  // 6: punctuation
             Constraint::Length(3),  // 7: numbers
-            Constraint::Length(2),  // 8: spacer
-            Constraint::Length(3),  // 9: hints
-            Constraint::Min(0),    // 10: fill
+            Constraint::Length(3),  // 8: difficulty
+            Constraint::Length(2),  // 9: spacer
+            Constraint::Length(3),  // 10: hints
+            Constraint::Min(0),    // 11: fill
         ])
         .horizontal_margin(4)
         .split(center_vertical(area, 31));
@@ -122,6 +123,14 @@ fn draw_menu(f: &mut Frame, app: &App, area: Rect) {
         app.menu_row == MenuRow::Numbers,
     );
 
+    // Difficulty
+    draw_menu_row(
+        f, theme, chunks[8], "difficulty",
+        &Difficulty::all().iter().map(|d| d.label().to_string()).collect::<Vec<_>>(),
+        app.difficulty_index,
+        app.menu_row == MenuRow::Difficulty,
+    );
+
     // Hints
     let searchable = matches!(app.menu_row, MenuRow::Language | MenuRow::Theme);
     let mut hint_spans = vec![
@@ -136,7 +145,7 @@ fn draw_menu(f: &mut Frame, app: &App, area: Rect) {
         hint_spans.push(Span::styled(" search", Style::default().fg(theme.sub)));
     }
     let hint = Paragraph::new(Line::from(hint_spans)).alignment(Alignment::Center);
-    f.render_widget(hint, chunks[9]);
+    f.render_widget(hint, chunks[10]);
 
     // Search overlay
     if app.search_active {

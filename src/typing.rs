@@ -1,5 +1,7 @@
 use std::time::Instant;
 
+use crate::config::Difficulty;
+
 /// State of each character in the test
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CharState {
@@ -157,12 +159,13 @@ pub struct TypingTest {
 
     /// Code mode: lines with auto-indentation
     pub code_mode: bool,
+    pub difficulty: Difficulty,
     pub code_lines: Vec<CodeLine>,
     pub current_line: usize,
 }
 
 impl TypingTest {
-    pub fn new(word_strings: Vec<String>, time_limit: Option<u64>, word_limit: Option<usize>) -> Self {
+    pub fn new(word_strings: Vec<String>, time_limit: Option<u64>, word_limit: Option<usize>, difficulty: Difficulty) -> Self {
         let words: Vec<Word> = word_strings.iter().map(|s| Word::new(s)).collect();
         Self {
             words,
@@ -178,6 +181,7 @@ impl TypingTest {
             total_keystrokes: 0,
             correct_keystrokes: 0,
             code_mode: false,
+            difficulty,
             code_lines: Vec::new(),
             current_line: 0,
         }
@@ -185,7 +189,7 @@ impl TypingTest {
 
     /// Create a typing test for code snippets.
     /// Each line is split into indent (auto-inserted) and content (user types).
-    pub fn new_code(lines: Vec<String>, time_limit: Option<u64>) -> Self {
+    pub fn new_code(lines: Vec<String>, time_limit: Option<u64>, difficulty: Difficulty) -> Self {
         let code_lines: Vec<CodeLine> = lines.iter().map(|line| {
             let trimmed = line.trim_start();
             let indent_len = line.len() - trimmed.len();
@@ -213,6 +217,7 @@ impl TypingTest {
             total_keystrokes: 0,
             correct_keystrokes: 0,
             code_mode: true,
+            difficulty,
             code_lines,
             current_line: 0,
         }
@@ -242,6 +247,11 @@ impl TypingTest {
 
     fn type_char_word(&mut self, c: char) {
         if c == ' ' {
+            let word_correct = self.words[self.current_word].is_correct();
+            if self.difficulty == Difficulty::Expert && !word_correct {
+                self.finish();
+                return;
+            }
             self.complete_word();
         } else {
             let word = &mut self.words[self.current_word];
@@ -249,12 +259,19 @@ impl TypingTest {
             word.type_char(c);
             if pos < word.target.len() && c == word.target[pos] {
                 self.correct_keystrokes += 1;
+            } else if self.difficulty == Difficulty::Master {
+                self.finish();
+                return;
             }
 
             // Auto-complete last word when all chars are typed
             let is_last_word = self.current_word == self.words.len() - 1;
             let word = &self.words[self.current_word];
             if is_last_word && word.typed.len() >= word.target.len() {
+                if self.difficulty == Difficulty::Expert && !word.is_correct() {
+                    self.finish();
+                    return;
+                }
                 self.complete_word();
             }
         }
@@ -267,6 +284,9 @@ impl TypingTest {
         word.type_char(c);
         if pos < word.target.len() && c == word.target[pos] {
             self.correct_keystrokes += 1;
+        } else if self.difficulty == Difficulty::Master {
+            self.finish();
+            return;
         }
         // Sync with words vec for stats
         self.words[self.current_line] = line.content.clone();
@@ -608,7 +628,7 @@ mod tests {
     #[test]
     fn test_typing_test_basic() {
         let words = vec!["hello".to_string(), "world".to_string()];
-        let mut test = TypingTest::new(words, None, None);
+        let mut test = TypingTest::new(words, None, None, Difficulty::Normal);
 
         for c in "hello".chars() {
             test.type_char(c);
@@ -621,7 +641,7 @@ mod tests {
     #[test]
     fn test_delete_word() {
         let words = vec!["hello".to_string(), "world".to_string()];
-        let mut test = TypingTest::new(words, None, None);
+        let mut test = TypingTest::new(words, None, None, Difficulty::Normal);
 
         test.type_char('h');
         test.type_char('x');
@@ -636,7 +656,7 @@ mod tests {
     fn test_delete_word_in_code_mode() {
         // In code mode, Ctrl+Backspace should delete back to previous word boundary
         let lines = vec!["hello world foo".to_string()];
-        let mut test = TypingTest::new_code(lines, None);
+        let mut test = TypingTest::new_code(lines, None, Difficulty::Normal);
 
         // Type "hello world f"
         for c in "hello world f".chars() {
@@ -662,7 +682,7 @@ mod tests {
             "    println!(\"hello\");".to_string(),
             "}".to_string(),
         ];
-        let mut test = TypingTest::new_code(lines, None);
+        let mut test = TypingTest::new_code(lines, None, Difficulty::Normal);
         assert!(test.code_mode);
         assert_eq!(test.code_lines.len(), 3);
 
@@ -687,7 +707,7 @@ mod tests {
     fn test_auto_complete_last_word() {
         // Last word should auto-complete without needing a space
         let words = vec!["hi".to_string(), "ok".to_string()];
-        let mut test = TypingTest::new(words, None, None);
+        let mut test = TypingTest::new(words, None, None, Difficulty::Normal);
 
         // Type "hi "
         for c in "hi".chars() { test.type_char(c); }
@@ -703,7 +723,7 @@ mod tests {
     #[test]
     fn test_auto_complete_last_code_line() {
         let lines = vec!["x = 1".to_string(), "y = 2".to_string()];
-        let mut test = TypingTest::new_code(lines, None);
+        let mut test = TypingTest::new_code(lines, None, Difficulty::Normal);
 
         // Type first line and enter
         for c in "x = 1".chars() { test.type_char(c); }
@@ -713,5 +733,39 @@ mod tests {
         for c in "y = 2".chars() { test.type_char(c); }
         assert!(test.code_lines[1].content.completed, "Last code line should auto-complete");
         assert!(test.finished, "Code test should finish after typing last line");
+    }
+
+    #[test]
+    fn test_expert_difficulty_fails_on_incorrect_word() {
+        let words = vec!["hello".to_string(), "world".to_string()];
+        let mut test = TypingTest::new(words, None, None, Difficulty::Expert);
+
+        for c in "hxllo".chars() { test.type_char(c); }
+        test.type_char(' ');
+
+        assert!(test.finished, "Expert should fail when submitting an incorrect word");
+        assert_eq!(test.current_word, 0);
+    }
+
+    #[test]
+    fn test_expert_difficulty_allows_correct_word() {
+        let words = vec!["hello".to_string(), "world".to_string()];
+        let mut test = TypingTest::new(words, None, None, Difficulty::Expert);
+
+        for c in "hello ".chars() { test.type_char(c); }
+
+        assert!(!test.finished, "Expert should not fail on a correct word");
+        assert_eq!(test.current_word, 1);
+    }
+
+    #[test]
+    fn test_master_difficulty_fails_on_incorrect_char() {
+        let words = vec!["hello".to_string(), "world".to_string()];
+        let mut test = TypingTest::new(words, None, None, Difficulty::Master);
+
+        test.type_char('h');
+        test.type_char('x');
+
+        assert!(test.finished, "Master should fail on a single incorrect character");
     }
 }

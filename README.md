@@ -41,6 +41,12 @@ Press `/` on the language or theme rows to search.
 
 187 themes from monkeytype (dracula, catppuccin, nord, serika_dark, etc). Settings persist across sessions.
 
+### Difficulty
+
+- **normal** - normal is the classic typing test experience.
+- **expert** - expert fails the test if you submit (press space) an incorrect word.
+- **master** - master fails if you press a single incorrect key (meaning you have to achieve 100% accuracy).
+
 ### Keybindings
 
 | Key | Action |

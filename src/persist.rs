@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
 
+use crate::config::Difficulty;
+
 #[derive(Serialize, Deserialize, Default)]
 pub struct PersistentConfig {
     pub theme: Option<String>,
@@ -11,6 +13,7 @@ pub struct PersistentConfig {
     pub word_count: Option<usize>,
     pub punctuation: Option<bool>,
     pub numbers: Option<bool>,
+    pub difficulty: Option<Difficulty>,
 }
 
 fn config_path() -> Option<PathBuf> {

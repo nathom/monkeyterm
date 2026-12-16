@@ -19,6 +19,7 @@ pub enum MenuRow {
     Theme,
     Punctuation,
     Numbers,
+    Difficulty,
 }
 
 impl MenuRow {
@@ -30,6 +31,7 @@ impl MenuRow {
             MenuRow::Theme,
             MenuRow::Punctuation,
             MenuRow::Numbers,
+            MenuRow::Difficulty,
         ]
     }
 
@@ -41,6 +43,7 @@ impl MenuRow {
             MenuRow::Theme => 3,
             MenuRow::Punctuation => 4,
             MenuRow::Numbers => 5,
+            MenuRow::Difficulty => 6,
         }
     }
 
@@ -52,6 +55,7 @@ impl MenuRow {
             3 => MenuRow::Theme,
             4 => MenuRow::Punctuation,
             5 => MenuRow::Numbers,
+            6 => MenuRow::Difficulty,
             _ => MenuRow::Mode,
         }
     }
@@ -70,6 +74,7 @@ pub struct App {
     pub menu_col: usize,
     pub language_names: Vec<&'static str>,
     pub language_index: usize,
+    pub difficulty_index: usize,
     pub theme_index: usize,
 
     // Search mode
@@ -104,6 +109,11 @@ impl App {
         if let Some(n) = saved.numbers {
             config.numbers = n;
         }
+        if let Some(d) = saved.difficulty {
+            config.difficulty = d;
+        }
+
+        let difficulty_index = Difficulty::all().iter().position(|d| *d == config.difficulty).unwrap_or(0);
 
         let language_names = words::all_language_names();
         let language_index = language_names
@@ -122,6 +132,7 @@ impl App {
             menu_col: 0,
             language_names,
             language_index,
+            difficulty_index,
             theme_index,
             search_active: false,
             search_query: String::new(),
@@ -140,6 +151,7 @@ impl App {
             word_count: Some(self.config.word_count.count()),
             punctuation: Some(self.config.punctuation),
             numbers: Some(self.config.numbers),
+            difficulty: Some(self.config.difficulty),
         };
         config.save();
     }
@@ -245,7 +257,7 @@ impl App {
                 TestMode::Time => Some(self.config.time_duration.seconds()),
                 _ => None,
             };
-            self.test = Some(TypingTest::new_code(lines, time_limit));
+            self.test = Some(TypingTest::new_code(lines, time_limit, self.config.difficulty));
             self.screen = Screen::Typing;
             return;
         }
@@ -276,7 +288,7 @@ impl App {
             )
         };
 
-        self.test = Some(TypingTest::new(word_strings, time_limit, word_limit));
+        self.test = Some(TypingTest::new(word_strings, time_limit, word_limit, self.config.difficulty));
         self.screen = Screen::Typing;
     }
 
@@ -335,6 +347,7 @@ impl App {
             MenuRow::Theme => self.theme_catalog.count(),
             MenuRow::Punctuation => 2,
             MenuRow::Numbers => 2,
+            MenuRow::Difficulty => Difficulty::all().len(),
         }
     }
 
@@ -363,6 +376,7 @@ impl App {
             MenuRow::Numbers => {
                 if self.config.numbers { 0 } else { 1 }
             }
+            MenuRow::Difficulty => self.difficulty_index,
         };
     }
 
@@ -403,6 +417,12 @@ impl App {
             }
             MenuRow::Numbers => {
                 self.config.numbers = self.menu_col == 0;
+            }
+            MenuRow::Difficulty => {
+                if let Some(difficulty) = Difficulty::all().get(self.menu_col) {
+                    self.config.difficulty = *difficulty;
+                    self.difficulty_index = self.menu_col;
+                }
             }
         }
         self.save_config();
